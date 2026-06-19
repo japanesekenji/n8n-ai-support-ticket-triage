@@ -1,0 +1,5 @@
+{
+  "subject": "CRITICAL: Production portal is down for all users",
+  "body": "Hi team, this is a critical issue. The production portal is completely down and all users are unable to login. Business operations are affected and we need immediate support.",
+  "from": "user@example.com"
+}

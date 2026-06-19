@@ -1,0 +1,23 @@
+# Environment variables
+.env
+.env.local
+.env.production
+.env.development
+
+# Secrets and credentials
+credentials/
+*.secret
+*.key
+*.pem
+
+# n8n local database
+*.sqlite
+database.sqlite
+
+# Logs
+logs/
+*.log
+
+# OS files
+.DS_Store
+Thumbs.db

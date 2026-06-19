@@ -1,0 +1,240 @@
+{
+  "name": "AI Support Ticket Triage",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "9e1a4992-ad76-443b-bf85-57dd4b228f12",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        144,
+        0
+      ],
+      "id": "0d401edd-d373-48a6-bdb0-86387a257ca2",
+      "name": "Webhook",
+      "webhookId": "9e1a4992-ad76-443b-bf85-57dd4b228f12"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=From: {{ $json.body.from }}\nSubject: {{ $json.body.subject }}\nMessage: {{ $json.body.body }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "message": "=You are a support ticket classifier. Given the following email, return ONLY a JSON object with: - category: one of [access_issue, billing, technical_bug, urgent_incident, general_inquiry] - priority: one of [low, medium, high, critical] - sentiment: one of [positive, neutral, frustrated, angry] - summary: one sentence summary of the issue   Email Subject: {{ $json.subject }} Email Body: {{ $json.body }}   Return only valid JSON, no markdown, no explanation.  \nReturn ONLY valid JSON.\nDo not use markdown.\nDo not wrap the response in ```json."
+            }
+          ]
+        },
+        "batching": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "position": [
+        416,
+        0
+      ],
+      "id": "fbcd207d-93b9-4149-b943-af58ae33ce5b",
+      "name": "Basic LLM Chain"
+    },
+    {
+      "parameters": {
+        "jsCode": "const aiTextRaw = $input.first().json.text || '';\n\nlet aiText = aiTextRaw\n  .replace(/^```json\\s*/i, '')\n  .replace(/^```\\s*/i, '')\n  .replace(/```$/i, '')\n  .trim();\n\nlet parsed;\n\ntry {\n  parsed = JSON.parse(aiText);\n} catch (e) {\n  parsed = {\n    category: 'general_inquiry',\n    priority: 'low',\n    sentiment: 'neutral',\n    summary: 'Could not parse AI response'\n  };\n}\n\nreturn [\n  {\n    json: {\n      ...parsed,\n      originalAIText: aiTextRaw,\n      originalEmail: $('Webhook').first().json.body\n    }\n  }\n];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        720,
+        0
+      ],
+      "id": "8bf230d0-db88-464f-95b8-d7474ad5bd52",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "9fcfc139-1bd1-47cc-afc4-fa43b72451c2",
+              "leftValue": "={{ $json.priority }}",
+              "rightValue": "critical",
+              "operator": {
+                "type": "string",
+                "operation": "equals",
+                "name": "filter.operator.equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        928,
+        0
+      ],
+      "id": "a3fb2d90-c17d-48bf-9b6d-ac98a98cfc23",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "listId": "6a352a216283572790d81372",
+        "name": "={{ $json.category }}",
+        "description": "=Category: {{ $json.category }} Priority: {{ $json.priority }} Sentiment: {{ $json.sentiment }}  ",
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.trello",
+      "typeVersion": 1,
+      "position": [
+        1136,
+        96
+      ],
+      "id": "c8402dd6-82bd-4503-bf41-24adf24e4bba",
+      "name": "Create a card",
+      "credentials": {
+        "trelloApi": {
+          "id": "Rgyi2c5N2TKnjB9m",
+          "name": "Trello account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "select": "channel",
+        "channelId": {
+          "__rl": true,
+          "value": "C0BBQSRDLMT",
+          "mode": "list",
+          "cachedResultName": "high-priority"
+        },
+        "text": "=URGENT TICKET ALERT Summary: {{ $json.summary }} Category: {{ $json.category }} Priority: CRITICAL Sentiment: {{ $json.sentiment }}",
+        "otherOptions": {}
+      },
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.5,
+      "position": [
+        1136,
+        -96
+      ],
+      "id": "95886731-0e94-41ce-8e40-d08d886bd6f5",
+      "name": "Send a message",
+      "webhookId": "75e09664-4f10-4f0f-80bf-596e990d71d4",
+      "credentials": {
+        "slackApi": {
+          "id": "W2SpIxdcem1xpL6Q",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "modelName": "models/gemini-2.5-flash-lite",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1.1,
+      "position": [
+        416,
+        208
+      ],
+      "id": "0ab47533-5e76-4cff-8732-37fa69ad70d6",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "RFMRD4AfPDh5dIrj",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Basic LLM Chain": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Create a card",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "Basic LLM Chain",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": true,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "12ddbecc-0ba6-4e83-a3f3-31ae09ef2657",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "24ac20d7f11309b24684977bc70a0720705f46c1aedd4df4278496b936075784"
+  },
+  "nodeGroups": [],
+  "id": "K2dAwOdS1riTjtGB",
+  "tags": []
+}
